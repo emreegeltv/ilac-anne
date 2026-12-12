@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Annemin ilaçları</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Annem İlaç">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f3ee,#111619);--ink:light-dark(#18211f,#eaf2f0);--mut:light-dark(#5f6b68,#9fb0ac);--main:light-dark(#0b6e6e,#4fc4c0);--ok:light-dark(#1f8a5b,#45c98d);--acc:#f0704f;--card:light-dark(#fff,#1a2124);--line:light-dark(#e2ddd3,#2a3337)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.45 -apple-system,system-ui,sans-serif;overflow-x:clip}
+main{max-width:620px;margin:0 auto;padding:calc(22px + env(safe-area-inset-top)) 16px calc(48px + env(safe-area-inset-bottom))}
+h1{font-size:32px;line-height:1.05;margin:0 0 2px}
+h2{font-size:21px;margin:26px 0 10px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+.mut{color:var(--mut)}
+.prog{margin:16px 0 4px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.prog b{font-size:28px;color:var(--main)}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .3s}
+.med{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0}
+.med.all{border-color:var(--ok)}
+.med h3{margin:0;font-size:20px;line-height:1.2}
+.med p{margin:2px 0 10px;font-size:15px;color:var(--mut)}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.slot{min-height:60px;border-radius:14px;border:2px solid var(--main);background:transparent;color:var(--main);font-weight:700;padding:6px 10px;line-height:1.15}
+.slot small{display:block;font-weight:600;font-size:14px}
+.slot.done{background:var(--ok);border-color:var(--ok);color:#fff}
+#msg{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom));margin:16px 0 0;background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 14px;display:flex;gap:10px;align-items:center;justify-content:space-between}
+#msg[hidden]{display:none}
+#msg button{background:none;border:0;color:var(--acc);font-weight:700;text-decoration:underline;min-height:44px}
+.hist{display:grid;gap:6px}
+.hr{display:grid;grid-template-columns:7.5em 1fr 3.2em;gap:10px;align-items:center;font-size:15px}
+.hr .bar{margin:0}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.btn{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600}
+.btn.pri{background:var(--main);border-color:var(--main);color:#fff}
+.ed{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0;display:grid;gap:8px}
+.ed label{font-size:14px;color:var(--mut);display:grid;gap:2px}
+.ed input,.ed select{font-size:16px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg)}
+.row{display:grid;grid-template-columns:1fr 6em;gap:8px}
+.del{color:#c0392b;background:none;border:0;justify-self:start;min-height:44px;text-decoration:underline}
+.banner{background:var(--main);color:#fff;border-radius:14px;padding:14px;margin:14px 0}
+.banner .btn{color:var(--ink)}
+.empty{text-align:center;padding:30px 10px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Annemin ilaçları</h1>
+  <div class="mut" id="today"></div>
+</header>
+<div id="banner"></div>
+<section class="prog" aria-live="polite"><b id="cnt">0 / 0</b> <span class="mut">doz bugün işaretlendi</span><div class="bar"><i id="pbar"></i></div></section>
+<section id="list"></section>
+<div id="msg" hidden><span id="mtxt"></span><button id="mundo" type="button" hidden>Geri al</button></div>
+<h2>Son 14 gün</h2>
+<section class="hist" id="hist"></section>
+<div class="tools">
+  <button class="btn" id="editBtn" type="button">Listeyi düzenle</button>
+</div>
+<section id="editor" hidden>
+  <h2>Listeyi düzenle</h2>
+  <p class="mut" style="font-size:15px;margin:0">İlaç ekleyin, silin ya da doz sayısını değiştirin. Doz adlarını virgülle ayırarak yazabilirsiniz (ör. Sabah, Akşam).</p>
+  <div id="edList"></div>
+  <div class="tools">
+    <button class="btn" id="addBtn" type="button">+ İlaç ekle</button>
+    <button class="btn pri" id="saveBtn" type="button">Kaydet</button>
+    <button class="btn" id="shareBtn" type="button">Liste bağlantısını kopyala</button>
+  </div>
+</section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const LM='anne-ilac-liste',LL='anne-ilac-log';
+const tf=new Intl.DateTimeFormat('tr-TR',{hour:'2-digit',minute:'2-digit'});
+const df=new Intl.DateTimeFormat('tr-TR',{weekday:'long',day:'numeric',month:'long'});
+const sf=new Intl.DateTimeFormat('tr-TR',{weekday:'short',day:'numeric',month:'short'});
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const defSlots=n=>Array.from({length:n},(_,i)=>(i+1)+'. doz');
+let meds=get(LM,null),log=get(LL,{});
+
+function decode(h){try{let s=h.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return JSON.parse(decodeURIComponent(escape(atob(s))))}catch(e){return null}}
+function encode(o){return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+const fromArr=a=>a.map(x=>({id:uid(),name:String(x[0]),note:String(x[1]||''),slots:Array.isArray(x[2])?x[2].map(String):defSlots(+x[2]||1)}));
+const toArr=m=>m.map(x=>[x.name,x.note,x.slots]);
+
+// listeyi bağlantıdan al
+const hm=location.hash.match(/liste=([\w-]+)/);
+if(hm){const a=decode(hm[1]);
+  if(Array.isArray(a)&&a.length){
+    if(!meds||!meds.length){meds=fromArr(a);put(LM,meds)}
+    else if(JSON.stringify(toArr(meds))!==JSON.stringify(toArr(fromArr(a)))){
+      $('banner').innerHTML='<div class="banner">Bu bağlantıda farklı bir ilaç listesi var. Yüklensin mi? Bugünkü işaretler korunur.<div class="tools"><button class="btn" id="bYes" type="button">Evet, yükle</button><button class="btn" id="bNo" type="button">Hayır</button></div></div>';
+      $('bYes').onclick=()=>{meds=fromArr(a);put(LM,meds);$('banner').innerHTML='';render()};
+      $('bNo').onclick=()=>{$('banner').innerHTML=''};
+    }
+  }}
+if(!meds)meds=[];
+
+let undoT=null;
+function msg(t,undoFn){$('mtxt').textContent=t;$('msg').hidden=false;const u=$('mundo');u.hidden=!undoFn;u.onclick=()=>{undoFn();$('msg').hidden=true};clearTimeout(undoT);undoT=setTimeout(()=>{$('msg').hidden=true},undoFn?12000:5000)}
+
+function render(){
+  const k=key(new Date()),day=log[k]||{};
+  $('today').textContent=df.format(new Date());
+  let tot=0,done=0;
+  if(!meds.length){$('list').innerHTML='<div class="empty mut">Henüz ilaç yok. Aşağıdaki "Listeyi düzenle" düğmesiyle ekleyin.</div>'}
+  else $('list').innerHTML=meds.map(m=>{
+    let all=true;
+    const s=m.slots.map((n,i)=>{tot++;const t=day[m.id+':'+i];if(t)done++;else all=false;
+      return '<button class="slot'+(t?' done':'')+'" type="button" data-m="'+esc(m.id)+'" data-i="'+i+'">'+(t?'✓ ':'')+esc(n)+'<small>'+(t?'Saat '+tf.format(new Date(t)):'İçince dokun')+'</small></button>'}).join('');
+    return '<article class="med'+(all?' all':'')+'"><h3>'+esc(m.name)+'</h3>'+(m.note?'<p>'+esc(m.note)+'</p>':'<p></p>')+'<div class="slots">'+s+'</div></article>'}).join('');
+  $('cnt').textContent=done+' / '+tot;$('pbar').style.width=(tot?done/tot*100:0)+'%';
+  const per=meds.reduce((a,m)=>a+m.slots.length,0);
+  let h='';for(let i=0;i<14;i++){const d=new Date();d.setDate(d.getDate()-i);const L=log[key(d)]||{};
+    const c=meds.reduce((a,m)=>a+m.slots.filter((_,j)=>L[m.id+':'+j]).length,0);const p=per?Math.round(c/per*100):0;
+    h+='<div class="hr"><span>'+(i===0?'Bugün':sf.format(d))+'</span><div class="bar"><i style="width:'+p+'%"></i></div><span class="mut">'+c+'/'+per+'</span></div>'}
+  $('hist').innerHTML=h;
+}
+$('list').addEventListener('click',e=>{
+  const b=e.target.closest('.slot');if(!b)return;
+  const k=key(new Date()),id=b.dataset.m+':'+b.dataset.i,m=meds.find(x=>x.id===b.dataset.m);
+  log[k]=log[k]||{};
+  if(log[k][id]){msg(m.name+' ('+m.slots[b.dataset.i]+') saat '+tf.format(new Date(log[k][id]))+'\'te işaretlenmişti.',()=>{delete log[k][id];put(LL,log);render()});return}
+  log[k][id]=Date.now();put(LL,log);render();
+  msg(m.name+' işaretlendi.',()=>{delete log[k][id];put(LL,log);render()});
+});
+
+// düzenleme
+let draft=[];
+function edRender(){$('edList').innerHTML=draft.map((m,i)=>'<div class="ed" data-i="'+i+'"><label>İlaç adı<input data-f="name" value="'+esc(m.name)+'"></label><div class="row"><label>Not<input data-f="note" value="'+esc(m.note)+'"></label><label>Günde<select data-f="n">'+[1,2,3,4,5,6].map(n=>'<option'+(n===m.slots.length?' selected':'')+'>'+n+'</option>').join('')+'</select></label></div><label>Doz adları<input data-f="slots" value="'+esc(m.slots.join(', '))+'"></label><button class="del" type="button" data-del="'+i+'">Bu ilacı sil</button></div>').join('')}
+$('editBtn').onclick=()=>{const ed=$('editor');ed.hidden=!ed.hidden;if(!ed.hidden){draft=meds.map(m=>({...m,slots:[...m.slots]}));edRender();ed.scrollIntoView({behavior:'smooth'})}};
+$('edList').addEventListener('input',e=>{const w=e.target.closest('.ed');if(!w)return;const m=draft[w.dataset.i],f=e.target.dataset.f;
+  if(f==='name'||f==='note')m[f]=e.target.value;
+  else if(f==='slots')m.slots=e.target.value.split(',').map(s=>s.trim()).filter(Boolean);
+  else if(f==='n'){const n=+e.target.value;const s=m.slots.slice(0,n);while(s.length<n)s.push((s.length+1)+'. doz');m.slots=s;w.querySelector('[data-f=slots]').value=s.join(', ')}});
+$('edList').addEventListener('click',e=>{const d=e.target.dataset.del;if(d!==undefined){draft.splice(+d,1);edRender()}});
+$('addBtn').onclick=()=>{draft.push({id:uid(),name:'',note:'',slots:defSlots(1)});edRender();const l=$('edList').lastElementChild;l&&l.querySelector('input').focus()};
+$('saveBtn').onclick=()=>{meds=draft.filter(m=>m.name.trim()).map(m=>({...m,name:m.name.trim(),slots:m.slots.length?m.slots:defSlots(1)}));put(LM,meds);$('editor').hidden=true;render();msg('Liste kaydedildi.')};
+$('shareBtn').onclick=async()=>{const u=location.origin+location.pathname+'#liste='+encode(toArr(draft));try{await navigator.clipboard.writeText(u);msg('Bağlantı kopyalandı. Başka telefona gönderebilirsiniz.')}catch(e){msg('Kopyalanamadı.')}};
+
+render();
+let last=key(new Date());
+setInterval(()=>{if(key(new Date())!==last){last=key(new Date());render()}},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
