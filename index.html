@@ -37,7 +37,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 #msg[hidden]{display:none}
 #msg button{background:none;border:0;color:var(--acc);font-weight:700;text-decoration:underline;min-height:44px}
 .hist{display:grid;gap:6px}
-.hr{display:grid;grid-template-columns:7.5em 1fr 3.2em;gap:10px;align-items:center;font-size:15px}
+.hr{display:grid;grid-template-columns:7.5em 1fr 3.2em;gap:10px;align-items:center;font-size:15px;width:100%;min-height:44px;background:none;border:0;border-radius:10px;padding:2px 6px;text-align:start;cursor:pointer}
+.hr.on{background:var(--card);box-shadow:inset 0 0 0 2px var(--main)}
+#past{background:var(--acc);color:#fff;border-radius:14px;padding:12px 14px;margin:14px 0 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;font-weight:600}
+#past[hidden]{display:none}
+#past button{min-height:44px;border-radius:10px;border:0;background:#fff;color:#18211f;font-weight:700;padding:0 14px}
 .hr .bar{margin:0}
 .tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
 .btn{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:600}
@@ -60,10 +64,12 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
   <div class="mut" id="today"></div>
 </header>
 <div id="banner"></div>
-<section class="prog" aria-live="polite"><b id="cnt">0 / 0</b> <span class="mut">doz bugün işaretlendi</span><div class="bar"><i id="pbar"></i></div></section>
+<div id="past" hidden><span id="pastT"></span><button id="pastB" type="button">Bugüne dön</button></div>
+<section class="prog" aria-live="polite"><b id="cnt">0 / 0</b> <span class="mut" id="cntL">doz bugün işaretlendi</span><div class="bar"><i id="pbar"></i></div></section>
 <section id="list"></section>
 <div id="msg" hidden><span id="mtxt"></span><button id="mundo" type="button" hidden>Geri al</button></div>
 <h2>Son 14 gün</h2>
+<p class="mut" style="font-size:15px;margin:-4px 0 8px">Unutulan bir günü işaretlemek için o güne dokunun.</p>
 <section class="hist" id="hist"></section>
 <div class="tools">
   <button class="btn" id="editBtn" type="button">Listeyi düzenle</button>
@@ -93,7 +99,8 @@ const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){ret
 const put=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const uid=()=>Math.random().toString(36).slice(2,9);
 const defSlots=n=>Array.from({length:n},(_,i)=>(i+1)+'. doz');
-let meds=get(LM,null),log=get(LL,{});
+let meds=get(LM,null),log=get(LL,{}),late=get('anne-ilac-sonradan',{}),vd=null;
+const fromKey=kk=>{const [y,m,d]=kk.split('-').map(Number);return new Date(y,m-1,d)};
 
 function decode(h){try{let s=h.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return JSON.parse(decodeURIComponent(escape(atob(s))))}catch(e){return null}}
 function encode(o){return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
@@ -117,29 +124,36 @@ let undoT=null;
 function msg(t,undoFn){$('mtxt').textContent=t;$('msg').hidden=false;const u=$('mundo');u.hidden=!undoFn;u.onclick=()=>{undoFn();$('msg').hidden=true};clearTimeout(undoT);undoT=setTimeout(()=>{$('msg').hidden=true},undoFn?12000:5000)}
 
 function render(){
-  const k=key(new Date()),day=log[k]||{};
+  const tk=key(new Date());if(vd===tk)vd=null;
+  const k=vd||tk,day=log[k]||{},lt=late[k]||{};
+  $('past').hidden=!vd;if(vd)$('pastT').textContent=df.format(fromKey(vd))+' gösteriliyor';
+  $('cntL').textContent=vd?'doz o gün işaretlendi':'doz bugün işaretlendi';
   $('today').textContent=df.format(new Date());
   let tot=0,done=0;
   if(!meds.length){$('list').innerHTML='<div class="empty mut">Henüz ilaç yok. Aşağıdaki "Listeyi düzenle" düğmesiyle ekleyin.</div>'}
   else $('list').innerHTML=meds.map(m=>{
     let all=true;
     const s=m.slots.map((n,i)=>{tot++;const t=day[m.id+':'+i];if(t)done++;else all=false;
-      return '<button class="slot'+(t?' done':'')+'" type="button" data-m="'+esc(m.id)+'" data-i="'+i+'">'+(t?'✓ ':'')+esc(n)+'<small>'+(t?'Saat '+tf.format(new Date(t)):'İçince dokun')+'</small></button>'}).join('');
+      return '<button class="slot'+(t?' done':'')+'" type="button" data-m="'+esc(m.id)+'" data-i="'+i+'">'+(t?'✓ ':'')+esc(n)+'<small>'+(t?(lt[m.id+':'+i]?'Sonradan':'Saat '+tf.format(new Date(t))):(vd?'İçildiyse dokun':'İçince dokun'))+'</small></button>'}).join('');
     return '<article class="med'+(all?' all':'')+'"><h3>'+esc(m.name)+'</h3>'+(m.note?'<p>'+esc(m.note)+'</p>':'<p></p>')+'<div class="slots">'+s+'</div></article>'}).join('');
   $('cnt').textContent=done+' / '+tot;$('pbar').style.width=(tot?done/tot*100:0)+'%';
   const per=meds.reduce((a,m)=>a+m.slots.length,0);
   let h='';for(let i=0;i<14;i++){const d=new Date();d.setDate(d.getDate()-i);const L=log[key(d)]||{};
     const c=meds.reduce((a,m)=>a+m.slots.filter((_,j)=>L[m.id+':'+j]).length,0);const p=per?Math.round(c/per*100):0;
-    h+='<div class="hr"><span>'+(i===0?'Bugün':sf.format(d))+'</span><div class="bar"><i style="width:'+p+'%"></i></div><span class="mut">'+c+'/'+per+'</span></div>'}
+    const dk=key(d);h+='<button type="button" class="hr'+((vd||tk)===dk?' on':'')+'" data-k="'+dk+'"><span>'+(i===0?'Bugün':sf.format(d))+'</span><div class="bar"><i style="width:'+p+'%"></i></div><span class="mut">'+c+'/'+per+'</span></button>'}
   $('hist').innerHTML=h;
 }
+$('hist').addEventListener('click',e=>{const r=e.target.closest('.hr');if(!r)return;vd=r.dataset.k===key(new Date())?null:r.dataset.k;render();window.scrollTo({top:0,behavior:'smooth'})});
+$('pastB').onclick=()=>{vd=null;render()};
 $('list').addEventListener('click',e=>{
   const b=e.target.closest('.slot');if(!b)return;
-  const k=key(new Date()),id=b.dataset.m+':'+b.dataset.i,m=meds.find(x=>x.id===b.dataset.m);
+  const k=vd||key(new Date()),id=b.dataset.m+':'+b.dataset.i,m=meds.find(x=>x.id===b.dataset.m);
   log[k]=log[k]||{};
-  if(log[k][id]){msg(m.name+' ('+m.slots[b.dataset.i]+') saat '+tf.format(new Date(log[k][id]))+'\'te işaretlenmişti.',()=>{delete log[k][id];put(LL,log);render()});return}
+  const clr=()=>{delete log[k][id];if(late[k])delete late[k][id];put(LL,log);put('anne-ilac-sonradan',late);render()};
+  if(vd&&!log[k][id]){const d=fromKey(k);d.setHours(12,0,0,0);log[k][id]=d.getTime();late[k]=late[k]||{};late[k][id]=1;put(LL,log);put('anne-ilac-sonradan',late);render();msg(m.name+' '+sf.format(d)+' için işaretlendi.',clr);return}
+  if(log[k][id]){msg(m.name+' ('+m.slots[b.dataset.i]+') işaretlenmişti.',clr);return}
   log[k][id]=Date.now();put(LL,log);render();
-  msg(m.name+' işaretlendi.',()=>{delete log[k][id];put(LL,log);render()});
+  msg(m.name+' işaretlendi.',clr);
 });
 
 // düzenleme
